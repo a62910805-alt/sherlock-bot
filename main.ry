@@ -1,0 +1,88 @@
+
+import os
+import asyncio
+from aiogram import Bot, Dispatcher, F
+from aiogram.filters import CommandStart
+from aiogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton
+
+TOKEN = os.getenv("BOT_TOKEN")
+
+bot = Bot(token=TOKEN)
+dp = Dispatcher()
+
+@dp.message(CommandStart())
+async def start(message: Message):
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🔎 Поиск по никнейму", callback_data="search")],
+        [InlineKeyboardButton(text="🌐 Открытые источники", callback_data="sources")],
+        [InlineKeyboardButton(text="ℹ️ Помощь", callback_data="help")]
+    ])
+
+    await message.answer(
+        "🕵️ SHERLOCK\n\n"
+        "Цифровой помощник для исследования открытых источников.\n\n"
+        "Выбери действие:",
+        reply_markup=keyboard
+    )
+
+@dp.callback_query(F.data == "search")
+async def search(callback):
+    await callback.message.answer("Отправь публичный никнейм:")
+    await callback.answer()
+
+@dp.callback_query(F.data == "sources")
+async def sources(callback):
+    await callback.message.answer(
+        "Я помогу искать публичную информацию "
+        "через открытые поисковые системы."
+    )
+    await callback.answer()
+
+@dp.callback_query(F.data == "help")
+async def help_command(callback):
+    await callback.message.answer(
+        "Используй кнопку поиска и отправь никнейм."
+    )
+    await callback.answer()
+
+@dp.message()
+async def username_search(message: Message):
+    username = message.text.strip().lstrip("@")
+
+    if not username or len(username) > 50 or " " in username:
+        await message.answer("Введи корректный никнейм.")
+        return
+
+    import urllib.parse
+    query = urllib.parse.quote(username)
+
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(
+            text="Google",
+            url=f"https://www.google.com/search?q={query}"
+        )],
+        [InlineKeyboardButton(
+            text="GitHub",
+            url=f"https://github.com/search?q={query}"
+        )],
+        [InlineKeyboardButton(
+            text="Reddit",
+            url=f"https://www.reddit.com/search/?q={query}"
+        )]
+    ])
+
+    await message.answer(
+        f"🔍 Поиск по запросу: {username}\n\n"
+        "Вот ссылки на открытые источники. "
+        "Совпадение никнеймов не подтверждает "
+        "личность владельца аккаунта.",
+        reply_markup=keyboard
+    )
+
+async def main():
+    if not TOKEN:
+        raise RuntimeError("Не задан BOT_TOKEN")
+    await dp.start_polling(bot)
+
+if __name__ == "__main__":
+    asyncio.run(main())
